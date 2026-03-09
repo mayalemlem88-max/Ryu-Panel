@@ -1,0 +1,206 @@
+--[[
+    RYU'S CALM TROLL PANEL - V5 (CHAOS EDITION)
+    - FIXED AIM (FOV Locking)
+    - USER ID: 9197473595 (Background)
+    - MINECRAFT NAME TAGS
+    - SECRET BUTTON: CHAOS MODE (R)
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local lp = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local ESP_ENABLED, AIM_ENABLED, FLYING, GOD_MODE, CHAOS_ACTIVE = false, false, false, false, false
+local AIM_KEY = Enum.UserInputType.MouseButton2 
+local FLING_TIME = 2 
+
+-- Background Setup (User ID: 9197473595)
+local userId = 9197473595 
+local content = "rbxthumb://type=AvatarHeadShot&id="..userId.."&w=420&h=420"
+
+-- UI Cleanup
+local old = game:GetService("CoreGui"):FindFirstChild("RyuPanel") or lp.PlayerGui:FindFirstChild("RyuPanel")
+if old then old:Destroy() end
+
+local ScreenGui = Instance.new("ScreenGui", (game:GetService("CoreGui") or lp.PlayerGui))
+ScreenGui.Name, ScreenGui.ResetOnSpawn = "RyuPanel", false
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size, MainFrame.Position = UDim2.new(0, 320, 0, 480), UDim2.new(0.5, -160, 0.5, -240)
+MainFrame.BackgroundColor3, MainFrame.BorderSizePixel = Color3.fromRGB(20, 20, 20), 0
+MainFrame.Draggable, MainFrame.Active = true, true
+
+local BgImg = Instance.new("ImageLabel", MainFrame)
+BgImg.Size, BgImg.Image, BgImg.ImageTransparency = UDim2.new(1,0,1,0), content, 0.75
+
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size, Title.Text = UDim2.new(1, 0, 0, 45), "RYU PANEL // REBIRTH"
+Title.BackgroundColor3, Title.TextColor3 = Color3.fromRGB(30, 30, 30), Color3.fromRGB(0, 255, 255)
+Title.Font, Title.TextSize = Enum.Font.GothamBold, 16
+
+-- [[ AIMBOT HELPER ]]
+local function getClosestPlayerToMouse()
+    local target = nil
+    local shortestDist = math.huge
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= lp and p.Character and p.Character:FindFirstChild("Head") then
+            local pos, onScreen = camera:WorldToViewportPoint(p.Character.Head.Position)
+            if onScreen then
+                local dist = (Vector2.new(pos.X, pos.Y) - UIS:GetMouseLocation()).Magnitude
+                if dist < shortestDist then
+                    shortestDist = dist
+                    target = p.Character.Head
+                end
+            end
+        end
+    end
+    return target
+end
+
+-- [[ NAME TAG FUNCTION ]]
+local function createNameTag(char, name)
+    local head = char:WaitForChild("Head", 5)
+    if head and not head:FindFirstChild("RyuTag") then
+        local bg = Instance.new("BillboardGui", head)
+        bg.Name = "RyuTag"; bg.Size = UDim2.new(0, 200, 0, 50); bg.AlwaysOnTop = true; bg.StudsOffset = Vector3.new(0, 3, 0)
+        local tl = Instance.new("TextLabel", bg)
+        tl.Size, tl.BackgroundTransparency, tl.Text = UDim2.new(1,0,1,0), 1, name
+        tl.TextColor3, tl.Font, tl.TextSize = Color3.new(1,1,1), Enum.Font.Retro, 14
+        tl.TextStrokeTransparency = 0
+    end
+end
+
+-- [[ FLING LOGIC ]]
+local function doFling(target)
+    local char = lp.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    local tHrp = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
+    if hrp and tHrp then
+        local oldPos = hrp.CFrame
+        local start = tick()
+        local con; con = RunService.Heartbeat:Connect(function()
+            if tick()-start > FLING_TIME or not tHrp.Parent or not hrp.Parent then
+                con:Disconnect()
+                hrp.Velocity, hrp.RotVelocity = Vector3.zero, Vector3.zero
+                for _, v in pairs(char:GetChildren()) do if v:IsA("BasePart") then v.CanCollide = true end end
+                hrp.CFrame = oldPos + Vector3.new(0, 2, 0)
+                return
+            end
+            hrp.CFrame = tHrp.CFrame * CFrame.Angles(math.random(), math.random(), math.random())
+            hrp.Velocity = Vector3.new(15000, 15000, 15000)
+            hrp.RotVelocity = Vector3.new(0, 99999, 0)
+            for _, v in pairs(char:GetChildren()) do if v:IsA("BasePart") then v.CanCollide = false end end
+        end)
+    end
+end
+
+-- Time Box
+local TimeInput = Instance.new("TextBox", MainFrame)
+TimeInput.Size, TimeInput.Position = UDim2.new(0.9, 0, 0, 30), UDim2.new(0.05, 0, 0, 55)
+TimeInput.BackgroundColor3, TimeInput.Text = Color3.fromRGB(45, 55, 65), "Fling Time: 2s"
+TimeInput.TextColor3, TimeInput.Font = Color3.new(1, 1, 1), Enum.Font.Gotham
+TimeInput.FocusLost:Connect(function()
+    FLING_TIME = tonumber(TimeInput.Text) or 2
+    TimeInput.Text = "Fling Time: "..FLING_TIME.."s"
+end)
+
+-- Toggle Helper
+local function createToggle(name, pos, callback)
+    local btn = Instance.new("TextButton", MainFrame)
+    btn.Size, btn.Position = UDim2.new(0.22, 0, 0, 35), pos
+    btn.Text, btn.BackgroundColor3 = name, Color3.fromRGB(40, 45, 50)
+    btn.TextColor3 = Color3.fromRGB(150, 150, 150)
+    btn.MouseButton1Click:Connect(function()
+        local state = callback()
+        btn.TextColor3 = state and Color3.fromRGB(0, 255, 255) or Color3.fromRGB(150, 150, 150)
+    end)
+end
+
+createToggle("ESP", UDim2.new(0.05, 0, 0, 100), function() ESP_ENABLED = not ESP_ENABLED return ESP_ENABLED end)
+createToggle("AIM", UDim2.new(0.28, 0, 0, 100), function() AIM_ENABLED = not AIM_ENABLED return AIM_ENABLED end)
+createToggle("FLY", UDim2.new(0.51, 0, 0, 100), function() FLYING = not FLYING return FLYING end)
+createToggle("GOD", UDim2.new(0.74, 0, 0, 100), function() 
+    GOD_MODE = not GOD_MODE 
+    if GOD_MODE and lp.Character then
+        local h = lp.Character:FindFirstChildOfClass("Humanoid")
+        if h then h.Name = "1" local n = h:Clone() n.Name = "Humanoid" n.Parent = lp.Character h:Destroy() end
+    end
+    return GOD_MODE 
+end)
+
+-- [[ 🔴 SECRET CHAOS BUTTON ]]
+local SecretBtn = Instance.new("TextButton", MainFrame)
+SecretBtn.Size, SecretBtn.Position = UDim2.new(0, 30, 0, 30), UDim2.new(1, -35, 1, -35)
+SecretBtn.BackgroundColor3, SecretBtn.Text = Color3.fromRGB(30, 30, 30), "R"
+SecretBtn.TextColor3, SecretBtn.BackgroundTransparency = Color3.fromRGB(0, 100, 100), 0.5
+SecretBtn.Font = Enum.Font.GothamBold
+
+SecretBtn.MouseButton1Click:Connect(function()
+    CHAOS_ACTIVE = not CHAOS_ACTIVE
+    SecretBtn.TextColor3 = CHAOS_ACTIVE and Color3.fromRGB(0, 255, 255) or Color3.fromRGB(0, 100, 100)
+    if CHAOS_ACTIVE then
+        task.spawn(function()
+            while CHAOS_ACTIVE do
+                local plrs = Players:GetPlayers()
+                local rand = plrs[math.random(1, #plrs)]
+                if rand ~= lp and rand.Character then
+                    doFling(rand)
+                    task.wait(FLING_TIME + 0.5)
+                end
+                task.wait(0.1)
+            end
+        end)
+    end
+end)
+
+local Scroll = Instance.new("ScrollingFrame", MainFrame)
+Scroll.Size, Scroll.Position = UDim2.new(1, -10, 1, -160), UDim2.new(0, 5, 0, 150)
+Scroll.BackgroundTransparency, Scroll.ScrollBarThickness = 1, 2
+Instance.new("UIListLayout", Scroll).Padding = UDim.new(0, 5)
+
+-- [[ RENDER LOOP (AIM, ESP, FLY) ]]
+RunService.RenderStepped:Connect(function()
+    if AIM_ENABLED and UIS:IsMouseButtonPressed(AIM_KEY) then
+        local t = getClosestPlayerToMouse()
+        if t then camera.CFrame = CFrame.new(camera.CFrame.Position, t.Position) end
+    end
+    if FLYING and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+        local hrp = lp.Character.HumanoidRootPart
+        local move = Vector3.new(0,0,0)
+        if UIS:IsKeyDown(Enum.KeyCode.W) then move += camera.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then move -= camera.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then move -= camera.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then move += camera.CFrame.RightVector end
+        hrp.Velocity = move * 70; hrp.Anchored = (move == Vector3.new(0,0,0))
+    elseif lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+        lp.Character.HumanoidRootPart.Anchored = false
+    end
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= lp and p.Character and p.Character:FindFirstChild("Head") then
+            if ESP_ENABLED then
+                if not p.Character:FindFirstChild("RyuESP") then Instance.new("Highlight", p.Character).Name = "RyuESP" end
+                createNameTag(p.Character, p.DisplayName)
+            else
+                if p.Character:FindFirstChild("RyuESP") then p.Character.RyuESP:Destroy() end
+                if p.Character.Head:FindFirstChild("RyuTag") then p.Character.Head.RyuTag:Destroy() end
+            end
+        end
+    end
+end)
+
+local function updateList()
+    for _, c in pairs(Scroll:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= lp then
+            local f = Instance.new("Frame", Scroll); f.Size, f.BackgroundColor3 = UDim2.new(1,-10,0,45), Color3.fromRGB(35,40,45); f.BorderSizePixel = 0
+            local n = Instance.new("TextLabel", f); n.Size, n.Text, n.TextColor3, n.BackgroundTransparency = UDim2.new(0.4,0,1,0), p.DisplayName, Color3.new(1,1,1), 1
+            local fl = Instance.new("TextButton", f); fl.Size, fl.Position, fl.Text = UDim2.new(0.5,0,0.7,0), UDim2.new(0.45,0,0.15,0), "FLING"
+            fl.BackgroundColor3, fl.TextColor3 = Color3.fromRGB(30, 70, 80), Color3.new(1,1,1)
+            fl.MouseButton1Click:Connect(function() doFling(p) end)
+        end
+    end
+end
+Players.PlayerAdded:Connect(updateList); Players.PlayerRemoving:Connect(updateList); updateList()
+UIS.InputBegan:Connect(function(i, g) if not g and i.KeyCode == Enum.KeyCode.K then MainFrame.Visible = not MainFrame.Visible end end)
